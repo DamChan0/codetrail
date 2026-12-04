@@ -5,7 +5,7 @@
 use crate::proc::run_bounded;
 use serde_json::Value;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
@@ -399,19 +399,15 @@ pub fn search_query(slug: &str, scope: Scope) -> String {
     }
 }
 
-/// Fetches the open PRs of the repository at `root` (its `origin` remote must be on GitHub) as
-/// the active gh account.
-pub fn fetch(root: &Path, scope: Scope, cancel: &std::sync::atomic::AtomicBool) -> Result<Fetched, String> {
-    let mut g = Command::new("git");
-    g.arg("-C").arg(root).args(["remote", "get-url", "origin"]);
-    let o = run_bounded(g, Duration::from_secs(5), Some(cancel))?;
-    let url = String::from_utf8_lossy(&o.stdout).into_owned();
-    let slug = github_slug(&url).ok_or_else(|| format!("origin is not a GitHub repository ({})", url.trim()))?;
+/// Fetches the open PRs of the GitHub repository behind `origin_url` (the clone's `origin`
+/// remote; the clone may be on another host) as the active gh account of this machine.
+pub fn fetch(origin_url: &str, scope: Scope, cancel: &std::sync::atomic::AtomicBool) -> Result<Fetched, String> {
+    let slug = github_slug(origin_url).ok_or_else(|| format!("origin is not a GitHub repository ({})", origin_url.trim()))?;
     let q = search_query(&slug, scope);
     let (mut prs, mut after) = (Vec::new(), None::<String>);
     let (total, login) = loop {
         let mut c = Command::new("gh");
-        c.current_dir(root).args(["api", "graphql", "-F"]).arg(format!("q={q}")).args(["-F", &format!("n={PAGE}")]).arg("-f").arg(format!("query={QUERY}"));
+        c.args(["api", "graphql", "-F"]).arg(format!("q={q}")).args(["-F", &format!("n={PAGE}")]).arg("-f").arg(format!("query={QUERY}"));
         if let Some(a) = &after {
             c.arg("-f").arg(format!("after={a}"));
         }
@@ -434,7 +430,7 @@ pub fn fetch(root: &Path, scope: Scope, cancel: &std::sync::atomic::AtomicBool) 
         }
     };
     prs.truncate(MAX_PRS);
-    resolve_required(root, &mut prs, cancel);
+    resolve_required(&mut prs, cancel);
     prs.sort_by_key(|p| std::cmp::Reverse(p.updated));
     Ok(Fetched { slug, login, prs, total })
 }
@@ -442,14 +438,14 @@ pub fn fetch(root: &Path, scope: Scope, cancel: &std::sync::atomic::AtomicBool) 
 /// `isRequired` needs the PR number as an argument, so the search query cannot ask for it. One
 /// follow-up query asks it for the PRs with a failing check only (the only ones it can change);
 /// when that query fails those PRs keep GitHub's rollup state, where any failure fails.
-fn resolve_required(root: &Path, prs: &mut [Pr], cancel: &std::sync::atomic::AtomicBool) {
+fn resolve_required(prs: &mut [Pr], cancel: &std::sync::atomic::AtomicBool) {
     let failing: Vec<usize> = (0..prs.len()).filter(|&i| prs[i].ci == Ci::Fail).collect();
     if failing.is_empty() {
         return;
     }
     let Some(q) = required_query(&failing.iter().map(|&i| (prs[i].repo.as_str(), prs[i].number)).collect::<Vec<_>>()) else { return };
     let mut c = Command::new("gh");
-    c.current_dir(root).args(["api", "graphql", "-f"]).arg(format!("query={q}"));
+    c.args(["api", "graphql", "-f"]).arg(format!("query={q}"));
     let Ok(o) = run_bounded(c, Duration::from_secs(45), Some(cancel)) else { return };
     let Ok(v) = serde_json::from_slice::<Value>(&o.stdout) else { return };
     for (k, &i) in failing.iter().enumerate() {
@@ -650,13 +646,13 @@ mod tests {
         assert!(required_query(&[(r#"o/a"){x}"#, 1)]).is_none());
     }
 
-    /// Network: `CT_PRS_REPO=/path/to/clone cargo test real_fetch -- --ignored --nocapture`.
+    /// Network: `CT_PRS_ORIGIN=git@github.com:o/n.git cargo test real_fetch -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn real_fetch() {
-        let root = std::env::var("CT_PRS_REPO").expect("CT_PRS_REPO");
+        let origin = std::env::var("CT_PRS_ORIGIN").expect("CT_PRS_ORIGIN");
         let scope = if std::env::var("CT_PRS_SCOPE").is_ok_and(|s| s == "review") { Scope::ReviewRequested } else { Scope::Mine };
-        let Fetched { slug, login, prs, total } = fetch(Path::new(&root), scope, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+        let Fetched { slug, login, prs, total } = fetch(&origin, scope, &std::sync::atomic::AtomicBool::new(false)).unwrap();
         eprintln!("{} of {total} as {login}", prs.len());
         for st in stacks(&prs) {
             let line: Vec<String> = st.iter().map(|&(i, _)| format!("#{} {:?} ci={:?} optfail={} rv={}", prs[i].number, prs[i].phase(), prs[i].ci, prs[i].optional_failing(), prs[i].reviewers.len())).collect();

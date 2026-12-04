@@ -38,7 +38,14 @@ A lightweight desktop viewer (Rust + egui, Linux) for reviewing git changes, wit
 
 ## Install
 
-Download the tarball or `.deb` from the [latest release](https://github.com/DamChan0/codetrail/releases/latest) and check it with `sha256sum -c SHA256SUMS`.
+Quick install (per user, no root; downloads the latest release tarball, checks it against `SHA256SUMS` and installs into `~/.local`):
+
+```
+curl -fsSL https://raw.githubusercontent.com/DamChan0/codetrail/main/dist/get.sh | bash
+# another prefix:  … | bash -s -- --prefix DIR
+```
+
+Or by hand: download the tarball or `.deb` from the [latest release](https://github.com/DamChan0/codetrail/releases/latest) and check it with `sha256sum -c SHA256SUMS`.
 
 Tarball:
 
@@ -53,6 +60,8 @@ Debian/Ubuntu:
 ```
 sudo apt install ./codetrail_<ver>_amd64.deb
 ```
+
+**Self-update needs a per-user install.** A copy in a folder you can write (`~/.local/bin`, the default of `get.sh` and `install.sh`) updates itself with one click. The `.deb` (and `install.sh --system`) put it in `/usr`, which only gets a link to the release page. To switch an existing `.deb` install: `sudo apt remove codetrail`, then run the quick install above (make sure `~/.local/bin` is on `PATH`).
 
 From source: `cargo build --release -p ct-app` → `target/release/codetrail` (a single binary; CLI and GUI).
 

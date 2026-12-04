@@ -127,7 +127,7 @@ impl App {
         if self.smoke.as_ref().is_some_and(|s| s.scene == "prs") {
             return;
         }
-        if self.remote.is_some() || self.prs.loading || self.repo.is_none() {
+        if self.prs.loading || self.repo.is_none() {
             return;
         }
         if self.prs.at.is_none_or(|t| t.elapsed() >= REFRESH) || self.prs_account_changed() {
@@ -151,19 +151,24 @@ impl App {
             self.prs.was_focused = false;
             return;
         }
-        if !std::mem::replace(&mut self.prs.was_focused, true) && self.remote.is_none() && self.repo.is_some() && !self.prs.loading && self.prs_account_changed() {
+        if !std::mem::replace(&mut self.prs.was_focused, true) && self.repo.is_some() && !self.prs.loading && self.prs_account_changed() {
             self.prs_fetch();
         }
     }
 
     pub fn prs_fetch(&mut self) {
-        let Some(root) = self.repo.as_ref().filter(|r| !r.is_remote()).map(|r| r.root.clone()) else { return };
+        let Some(repo) = self.repo.clone() else { return };
         let scope = self.prs.scope;
         self.prs.loading = true;
         self.prs.at = Some(Instant::now());
         self.prs.auth = crate::prs::gh_auth_stamp();
         self.jobs.spawn(JobKind::Prs, move |c| {
-            let res = crate::prs::fetch(&root, scope, &c.cancel);
+            // origin is read where the clone lives (over ssh for a remote project); gh runs here.
+            let call = ct_core::GitCall { cancel: Some(c.cancel.clone()), ..Default::default() };
+            let res = repo
+                .git_output(&["remote", "get-url", "origin"], &call)
+                .map_err(|e| format!("cannot read the origin remote: {e}"))
+                .and_then(|url| crate::prs::fetch(&String::from_utf8_lossy(&url), scope, &c.cancel));
             c.finish(crate::app::Msg::Prs { scope, res });
         });
     }
@@ -207,10 +212,6 @@ impl App {
 
     pub fn prs_page(&mut self, ui: &mut Ui) {
         let th = self.th.clone();
-        if self.remote.is_some() {
-            widgets::empty_state(ui, &th, "Pull requests need a local project", "gh runs on this machine against the clone's GitHub remote.");
-            return;
-        }
         self.prs_refresh_if_stale();
         ui.ctx().request_repaint_after(Duration::from_secs(5));
         self.prs_header(ui, &th);

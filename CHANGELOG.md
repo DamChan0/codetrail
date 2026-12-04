@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.11
+
+- **PRs page for remote projects**: the remote clone's `origin` is read over ssh and the list comes from this machine's `gh` account. Before, the PRs tab was disabled for remote projects.
+- **One-line install**: `curl -fsSL https://raw.githubusercontent.com/DamChan0/codetrail/main/dist/get.sh | bash` downloads the latest tarball, verifies `SHA256SUMS` and installs per user into `~/.local`, where one-click self-update works. The README explains switching from the `.deb` (which only gets a release-page link).
+
 ## 0.5.10
 
 - **File editor:** line numbers stay visible while scrolling horizontally and follow source lines when wrapping is enabled. Settings > Shortcuts adds optional Vim navigation and per-key exclusions.

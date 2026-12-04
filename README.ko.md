@@ -28,11 +28,22 @@ git 변경을 검토하고, AI 에이전트가 각 줄을 **왜** 바꿨는지 �
 
 > 아래 패키징은 `dist/` 스크립트가 만드는 산출물을 기준으로 작성했으며, 이 문서 작성 시점에 **실행 검증하지 않았습니다**.
 
+빠른 설치 (사용자 단위, root 불필요. 최신 릴리스 tarball을 받아 `SHA256SUMS`로 검증한 뒤 `~/.local`에 설치):
+
+```
+curl -fsSL https://raw.githubusercontent.com/DamChan0/codetrail/main/dist/get.sh | bash
+# 다른 경로:  … | bash -s -- --prefix DIR
+```
+
+직접 설치: [최신 릴리스](https://github.com/DamChan0/codetrail/releases/latest)에서 받아 `sha256sum -c SHA256SUMS`로 확인.
+
 ```
 tar xzf codetrail-<ver>-linux-x86_64.tar.gz
 cd codetrail-<ver>-linux-x86_64 && ./install.sh --prefix ~/.local
 sudo apt install ./codetrail_<ver>_amd64.deb      # Debian/Ubuntu
 ```
+
+**자동 업데이트는 사용자 단위 설치에서만 됩니다.** 쓰기 가능한 폴더(`get.sh`·`install.sh` 기본값 `~/.local/bin`)에 설치된 복사본은 알림에서 한 번 클릭으로 업데이트됩니다. `.deb`(그리고 `install.sh --system`)는 `/usr`에 설치되어 릴리스 페이지 링크만 표시됩니다. 기존 `.deb` 설치를 바꾸려면 `sudo apt remove codetrail` 후 위 빠른 설치를 실행하세요 (`~/.local/bin`이 `PATH`에 있어야 함).
 
 소스: `cargo build --release -p ct-app` → `target/release/codetrail`.
 

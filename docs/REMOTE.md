@@ -96,9 +96,10 @@ explicitly saved and test.
 
 ## Read-only in this version
 
-Remote repositories can be browsed (changes, commits, diffs, blame, search, Why). The following are
-disabled with a one-line reason in the UI: Edit, Runs / Ask-AI worktrees, agent hook installation,
-applying changes, anything that writes to the remote.
+Remote repositories can be browsed (changes, commits, diffs, blame, search, Why). The PRs page works
+too: the remote clone's `origin` URL is read over ssh and the list comes from the `gh` on this
+machine (its signed-in account). The following are disabled with a one-line reason in the UI: Edit,
+Runs / Ask-AI worktrees, agent hook installation, applying changes, anything that writes to the remote.
 
 ## Resource limits
 

@@ -286,11 +286,7 @@ impl App {
                 self.palette = PaletteState { open: Some(PaletteMode::Commands), focus: true, ..Default::default() };
             }
             Cmd::SearchPanel => self.set_rail(RailTab::Search),
-            Cmd::PullRequests => {
-                if self.remote.is_none() {
-                    self.set_rail(RailTab::Prs);
-                }
-            }
+            Cmd::PullRequests => self.set_rail(RailTab::Prs),
             Cmd::ShowCommits => self.set_rail(RailTab::Commits),
             Cmd::ShowChanges => self.set_rail(RailTab::Current),
             Cmd::ShowFiles => self.set_rail(RailTab::Files),
@@ -557,7 +553,7 @@ impl App {
             (RailTab::Current, Icon::Changes, "Changes", dirty, None),
             (RailTab::Search, Icon::Search, "Search", 0, None),
             (RailTab::Files, Icon::File, "Files", 0, None),
-            (RailTab::Prs, Icon::PullRequest, "PRs", needs, remote.then(|| "Pull requests: open a local project".to_string())),
+            (RailTab::Prs, Icon::PullRequest, "PRs", needs, None),
             (RailTab::Runs, Icon::Play, "Runs", runs, remote.then(|| format!("Runs: {}", crate::app::REMOTE_NO_AGENT))),
         ];
         ui.add_space(6.0);
